@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c232d">
+  <title>PIP Monitor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="page-header">
+    <div class="container header-inner">
+      <h1>PIP Monitor</h1>
+      <div class="header-status">
+        <span id="lastUpdate">No readings received yet</span>
+        <span id="feedBadge" class="status-chip waiting" role="status">Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container dashboard">
+    <section class="controls" aria-label="Dashboard controls">
+      <div class="control-group">
+        <label for="tagSelect">Tag</label>
+        <select id="tagSelect"><option value="">All tags</option></select>
+      </div>
+      <div class="control-group">
+        <label for="rangeSelect">Time window</label>
+        <select id="rangeSelect">
+          <option value="60">Last 1 minute</option>
+          <option value="300" selected>Last 5 minutes</option>
+          <option value="900">Last 15 minutes</option>
+          <option value="3600">Last 60 minutes</option>
+        </select>
+      </div>
+      <div class="control-group temperature-control">
+        <label for="temperatureSelect">Temperature display</label>
+        <select id="temperatureSelect">
+          <option value="reported">Receiver value</option>
+          <option value="celsius">°C (bundled firmware)</option>
+          <option value="fahrenheit">°F (bundled firmware)</option>
+        </select>
+      </div>
+      <div class="control-actions">
+        <button id="pauseBtn" class="button" type="button">Pause</button>
+        <button id="exportBtn" class="button primary" type="button">Export CSV</button>
+      </div>
+    </section>
+
+    <section class="metric-grid" aria-label="Latest sensor readings">
+      <article class="metric-card temperature">
+        <h2 class="series-label">Temperature</h2>
+        <div class="metric-value" id="metric-temp">—</div>
+        <div class="metric-unit" id="metricTempUnit">Reported value</div>
+      </article>
+      <article class="metric-card humidity">
+        <h2 class="series-label">Humidity</h2>
+        <div class="metric-value" id="metric-humidity">—</div>
+        <div class="metric-unit">Raw value</div>
+      </article>
+      <article class="metric-card light">
+        <h2 class="series-label">Light level</h2>
+        <div class="metric-value" id="metric-light">—</div>
+        <div class="metric-unit">Raw value</div>
+      </article>
+      <article class="metric-card rssi">
+        <h2 class="series-label">Signal strength</h2>
+        <div class="metric-value" id="metric-rssi">—</div>
+        <div class="metric-unit">dBm</div>
+      </article>
+    </section>
+
+    <section aria-labelledby="trendsHeading">
+      <h2 class="section-heading" id="trendsHeading">Trends</h2>
+      <ul class="tag-legend" id="tagLegend" aria-label="Chart tag colors" hidden></ul>
+      <p class="visually-hidden" id="chartHelp">Use the left and right arrow keys to inspect readings. Press Escape to close the details.</p>
+      <div class="chart-grid">
+        <article class="chart-card temperature">
+          <div class="chart-header">
+            <h3 class="series-label">Temperature</h3>
+            <span class="chart-unit" id="chartTempUnit">Reported value</span>
+          </div>
+          <div class="chart-plot">
+            <canvas id="chart-temp" aria-label="Temperature over time" aria-describedby="chartHelp" role="img" tabindex="0"></canvas>
+          </div>
+        </article>
+        <article class="chart-card humidity">
+          <div class="chart-header">
+            <h3 class="series-label">Humidity</h3>
+            <span class="chart-unit">Raw value</span>
+          </div>
+          <div class="chart-plot">
+            <canvas id="chart-humidity" aria-label="Humidity over time" aria-describedby="chartHelp" role="img" tabindex="0"></canvas>
+          </div>
+        </article>
+        <article class="chart-card light">
+          <div class="chart-header">
+            <h3 class="series-label">Light level</h3>
+            <span class="chart-unit">Raw value</span>
+          </div>
+          <div class="chart-plot">
+            <canvas id="chart-light" aria-label="Light level over time" aria-describedby="chartHelp" role="img" tabindex="0"></canvas>
+          </div>
+        </article>
+        <article class="chart-card rssi">
+          <div class="chart-header">
+            <h3 class="series-label">Signal strength</h3>
+            <span class="chart-unit">dBm</span>
+          </div>
+          <div class="chart-plot">
+            <canvas id="chart-rssi" aria-label="RSSI over time" aria-describedby="chartHelp" role="img" tabindex="0"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <div class="bottom-grid">
+      <section class="panel" aria-labelledby="packetsHeading">
+        <div class="panel-heading">
+          <h2 id="packetsHeading">Recent packets</h2>
+          <div class="packet-stats">
+            <span id="packetCount">0 received</span>
+            <span id="rejectedCount" hidden></span>
+          </div>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Recent packet readings">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Received</th>
+                <th scope="col">Tag</th>
+                <th scope="col">RSSI (dBm)</th>
+                <th scope="col" id="tableTempHeading">Temp.</th>
+                <th scope="col">Light</th>
+                <th scope="col">Humidity</th>
+              </tr>
+            </thead>
+            <tbody id="packetRows">
+              <tr><td colspan="6" class="empty-row">Waiting for the first packet…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="thresholdHeading">
+        <div class="panel-heading">
+          <h2 id="thresholdHeading">RSSI threshold</h2>
+        </div>
+        <div class="threshold-controls">
+          <label class="switch-row" for="alertToggle">
+            <span>Enable threshold alert</span>
+            <input id="alertToggle" type="checkbox">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <div class="threshold-header">
+            <label for="thresholdSlider">Trigger above</label>
+            <output id="thresholdValue" for="thresholdSlider">−50 dBm</output>
+          </div>
+          <input id="thresholdSlider" type="range" min="-95" max="-20" value="-50" step="1">
+          <div class="threshold-ends"><span>−95 dBm</span><span>−20 dBm</span></div>
+          <div id="alertStatus" class="threshold-status">Threshold alert disabled</div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
